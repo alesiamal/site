@@ -58,6 +58,10 @@
 <script src="js/i18n-en.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/include.js" data-main="js/pointer.js, js/shop.js, js/shop-ripple.js"></script>
+<!-- Живой фон — тот же, что на портфолио: паттерн рисуется в WebGL и искажается
+     рядом с курсором. Отдельным файлом и без defer: ему не нужны ни включения, ни
+     шрифты, и чем раньше он начнёт грузить паттерн, тем раньше фон оживёт. -->
+<script src="js/bgfx.js"></script>
 
 </body>
 </html>

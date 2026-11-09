@@ -1,10 +1,15 @@
   <!-- HERO -->
+  <!-- Пять подписей вокруг заголовка — это навигация, а не украшение: «магазин»
+       уводит на вторую страницу, «en/ru» переключает язык, остальные три
+       прокручивают к своему разделу (и заодно раскрывают скрытые работы, см.
+       initHeroLabels в js/main.js). Поэтому они ссылка и кнопки, а не спаны с
+       aria-hidden, как было, пока это были просто слова. -->
   <section class="hero">
     <div class="hero__inner">
       <p class="hero__eyebrow">скоро будет</p>
       <h1 class="hero__title">
         <span class="hero__title-inner">
-          <span class="hero__label hero__label--tl" aria-hidden="true">дизайн</span><span class="hero__label hero__label--tr" aria-hidden="true">анимация</span><span class="hero__word"><span class="hero__letter">З</span><span class="hero__letter">А</span></span><i class="deco deco--diamond" aria-hidden="true"><img class="shape shape--diamond" src="assets/diamond.png" alt=""><img class="shape shape--star" src="assets/star.png" alt=""><img class="shape shape--triangle" src="assets/triangle.png" alt=""></i><i class="deco deco--circle" aria-hidden="true"><img class="shape shape--ring" src="assets/ring.png" alt=""><img class="shape shape--square" src="assets/square.png" alt=""><img class="shape shape--cross" src="assets/cross.png" alt=""></i><span class="hero__word"><span class="hero__letter">И</span><span class="hero__letter">С</span><span class="hero__letter">Ь</span></span><img src="assets/maskot.png" alt="" class="hero__mascot" aria-hidden="true"><span class="hero__label hero__label--bl" aria-hidden="true">вектор</span><span class="hero__label hero__label--bc" aria-hidden="true">презентации</span><span class="hero__label hero__label--br" aria-hidden="true">печать</span>
+          <a class="hero__label hero__label--tl" href="shop.html">магазин</a><button class="hero__label hero__label--tr" type="button" data-hero-lang>en/ru</button><span class="hero__word"><span class="hero__letter">З</span><span class="hero__letter">А</span></span><i class="deco deco--diamond" aria-hidden="true"><img class="shape shape--diamond" src="assets/diamond.png" alt=""><img class="shape shape--star" src="assets/star.png" alt=""><img class="shape shape--triangle" src="assets/triangle.png" alt=""></i><i class="deco deco--circle" aria-hidden="true"><img class="shape shape--ring" src="assets/ring.png" alt=""><img class="shape shape--square" src="assets/square.png" alt=""><img class="shape shape--cross" src="assets/cross.png" alt=""></i><span class="hero__word"><span class="hero__letter">И</span><span class="hero__letter">С</span><span class="hero__letter">Ь</span></span><img src="assets/maskot.png" alt="" class="hero__mascot" aria-hidden="true"><button class="hero__label hero__label--bl" type="button" data-hero-jump="#digital" data-hero-expand>анимации</button><button class="hero__label hero__label--bc" type="button" data-hero-jump="#about">описание</button><button class="hero__label hero__label--br" type="button" data-hero-jump="#print" data-hero-expand>принт</button>
         </span>
       </h1>
     </div>

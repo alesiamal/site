@@ -31,7 +31,10 @@
 <link rel="preload" href="assets/fonts/Moula-Thin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<!-- theme-dark — тёмный фон всего портфолио. Класс, а не правка в :root, потому
+     что магазин остаётся светлым: style.css один на обе страницы, и тему включает
+     именно это слово. Как устроено — RULES.md → «Тёмный фон портфолио». -->
+<body class="theme-dark">
 
 <div class="bg-glow" aria-hidden="true"></div>
 
@@ -42,6 +45,11 @@
   <div data-include="views/about.html"></div>
   <div data-include="views/portfolio-digital.html"></div>
   <div data-include="views/portfolio-print.html"></div>
+
+  <!-- Последнее, что видно перед контактами: большая стеклянная кнопка в магазин.
+       Живёт внутри <main> ради z-index — он поднимает содержимое над холстом
+       живого фона. Убегает от курсора, см. initDodge в js/main.js. -->
+  <a class="shop-cta" href="shop.html">магазин с моими артами</a>
 </main>
 
 <div data-include="partials/footer.html"></div>

@@ -115,6 +115,19 @@
     try { localStorage.setItem(KEY, value); } catch (e) {}
   }
 
+  /* Переключить язык страницы. Зовут кнопки в шапке и подпись «en/ru» вокруг
+     заголовка (initHeroLabels в main.js). */
+  function set(value) {
+    if (value !== 'en' && value !== 'ru') return;
+    if (value === lang()) return;
+    setLang(value);
+    // ?lang= из адреса убираем: иначе он перебил бы только что сделанный выбор,
+    // и кнопка не сработала бы на странице, открытой по такой ссылке.
+    var url = location.href.replace(/([?&])lang=(en|ru)(&|$)/, '$1').replace(/[?&]$/, '');
+    if (url !== location.href) location.replace(url);
+    else location.reload();
+  }
+
   /* Перевод одной строки — для подписей, которые рождаются в коде (их переводчик не
      видит, см. initSoundButtons и окно знакомства в main.js). Если её нет в словаре
      или версия русская, возвращаем как есть: словарь сам по себе не знает, на каком
@@ -206,15 +219,7 @@
       if (isCurrent) btn.setAttribute('aria-current', 'true');
       else btn.removeAttribute('aria-current');
 
-      btn.addEventListener('click', function () {
-        if (value === lang()) return;
-        setLang(value);
-        // ?lang= из адреса убираем: иначе он перебил бы только что сделанный выбор,
-        // и кнопка не сработала бы на странице, открытой по такой ссылке.
-        var url = location.href.replace(/([?&])lang=(en|ru)(&|$)/, '$1').replace(/[?&]$/, '');
-        if (url !== location.href) location.replace(url);
-        else location.reload();
-      });
+      btn.addEventListener('click', function () { set(value); });
     });
   }
 
@@ -251,5 +256,5 @@
     return out;
   }
 
-  window.I18N = { apply: apply, t: t, lang: lang, detect: detect, collect: collect };
+  window.I18N = { apply: apply, t: t, set: set, lang: lang, detect: detect, collect: collect };
 })();

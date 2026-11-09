@@ -4,11 +4,20 @@
 
    Подключается ПЕРЕД страничным скриптом (см. data-main у include.js).
 
-   ПРО СКРОЛЛ. preventDefault не зовём нигде и намеренно. Все эти эффекты
-   горизонтальные, а у body стоит overflow-x: hidden — значит горизонтальный свайп и
-   так ничего не прокручивает, и отбирать у браузера жест не за чем. Вертикальный
-   свайп при этом продолжает листать страницу: эффекты просто отыгрывают под пальцем
-   по дороге.
+   ПРО СКРОЛЛ. preventDefault не зовём нигде и намеренно: отбирать у браузера жест
+   нельзя, листать страницу — единственный способ её смотреть.
+
+   Зато сам жест мы различаем. Палец ездит по экрану ровно тогда, когда человек
+   листает, и раньше все эффекты отыгрывали прямо во время прокрутки: буквы
+   разбегались, лого уезжало, линия тянулась за пальцем. Со стороны это выглядит не
+   как интерактив, а как будто страницу ведёт вбок — «небольшой горизонтальный
+   скролл», на который и жаловалась Алеся.
+
+   Поэтому: как только палец ушёл по вертикали дальше SCROLL_SLOP и ушёл именно
+   вертикально (dy > dx) — считаем жест прокруткой, до конца касания эффекты молчат,
+   а те, что уже сработали, немедленно отпускаем (как при отрыве пальца). Короткое
+   касание и горизонтальное ведение остаются полноценным интерактивом: вбок страница
+   всё равно не прокручивается (overflow-x у html и body), значит этот жест наш.
 
    ПРО ПРИЗРАЧНУЮ МЫШЬ. После touchend браузер досылает синтетические mousemove/
    mouseenter в точке отрыва пальца. Без защиты они заново включали бы эффект сразу
@@ -16,36 +25,84 @@
    что настоящих mousemove на телефоне больше не будет. Отсюда окно в 700мс, в
    течение которого мышиные события игнорируются. */
 window.Pointer = (function () {
+  var SCROLL_SLOP = 10;   // px: пока палец не отъехал дальше, жест ещё не прокрутка
+
   var lastTouchAt = 0;
   function isGhostMouse() { return Date.now() - lastTouchAt < 700; }
 
+  // Слушатели на документе одни на всех, а подписчики лежат списком. Так и дешевле
+  // (раньше каждый эффект вешал свою пару touchstart/touchmove), и — главное —
+  // решение «это прокрутка» принимается один раз для всей страницы: иначе каждый
+  // эффект считал бы его сам и они разъехались бы между собой.
+  var moveFns = [];
+  var endFns = [];
+
   // fn получает объект с clientX/clientY — им может быть и MouseEvent, и Touch.
-  function onMove(fn) {
-    document.addEventListener('mousemove', function (e) {
-      if (isGhostMouse()) return;
-      fn(e);
-    });
-    // touchstart тоже: эффект должен отозваться на само касание, не дожидаясь,
-    // пока палец поедет.
-    function fromTouch(e) {
-      if (e.touches.length !== 1) return; // мультитач — это зум, не наш жест
-      lastTouchAt = Date.now();
-      fn(e.touches[0]);
-    }
-    document.addEventListener('touchstart', fromTouch, { passive: true });
-    document.addEventListener('touchmove', fromTouch, { passive: true });
+  function onMove(fn) { moveFns.push(fn); }
+  // Указателя больше нет: курсор ушёл со вкладки, палец оторвали от экрана — или
+  // человек начал листать страницу.
+  function onEnd(fn) { endFns.push(fn); }
+
+  function emitMove(p) {
+    for (var i = 0; i < moveFns.length; i++) moveFns[i](p);
   }
 
-  // Указателя больше нет: курсор ушёл со вкладки или палец оторвали от экрана.
-  function onEnd(fn) {
-    document.documentElement.addEventListener('mouseleave', function () {
-      if (isGhostMouse()) return;
-      fn();
-    });
-    function end() { lastTouchAt = Date.now(); fn(); }
-    document.addEventListener('touchend', end);
-    document.addEventListener('touchcancel', end);
+  function emitEnd() {
+    for (var i = 0; i < endFns.length; i++) endFns[i]();
   }
+
+  document.addEventListener('mousemove', function (e) {
+    if (isGhostMouse()) return;
+    emitMove(e);
+  });
+
+  document.documentElement.addEventListener('mouseleave', function () {
+    if (isGhostMouse()) return;
+    emitEnd();
+  });
+
+  var touchStart = null;
+  var scrolling = false;
+
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;   // мультитач — это зум, не наш жест
+    lastTouchAt = Date.now();
+    var t = e.touches[0];
+    touchStart = { x: t.clientX, y: t.clientY };
+    scrolling = false;
+    // Эффект отзывается на само касание, не дожидаясь, пока палец поедет.
+    emitMove(t);
+  }, { passive: true });
+
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches.length !== 1) { scrolling = true; return; }
+    lastTouchAt = Date.now();
+    if (scrolling) return;
+
+    var t = e.touches[0];
+    if (touchStart) {
+      var dx = Math.abs(t.clientX - touchStart.x);
+      var dy = Math.abs(t.clientY - touchStart.y);
+      if (dy > SCROLL_SLOP && dy > dx) {
+        // Человек листает. Отпускаем всё разом — как будто палец убрали, — и до
+        // конца касания в эффекты ничего не шлём.
+        scrolling = true;
+        emitEnd();
+        return;
+      }
+    }
+    emitMove(t);
+  }, { passive: true });
+
+  function touchEnd() {
+    lastTouchAt = Date.now();
+    touchStart = null;
+    scrolling = false;
+    emitEnd();
+  }
+
+  document.addEventListener('touchend', touchEnd);
+  document.addEventListener('touchcancel', touchEnd);
 
   // Элемент отодвигается от курсора, пока тот в зоне, и возвращается, когда уходит.
   // zoneEl позволяет задать зону реакции шире самого элемента.

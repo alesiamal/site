@@ -90,7 +90,7 @@ html.fonts-ready body {
 
 :root {
   --red: #ff2d2d;
-  --blue: #2b46ff;
+  --blue: #001FEA;
   /* Muted blue for the two hero shapes — same hue family as --blue, dialled well
      back so they read as decoration beside the letters instead of competing with
      them (they used to be --green). */
@@ -116,6 +116,14 @@ html.fonts-ready body {
 
 html {
   overscroll-behavior-y: none;
+  /* Вбок страница не ездит никогда. Одного правила у body мало: на айфоне
+     горизонтальная протяжка всё равно случалась — палец при вертикальном свайпе
+     всегда идёт чуть наискось, и страница отзывалась на эту «чуть». Два значения
+     подряд не опечатка: clip понимают не все, кто ещё жив, а hidden понимают все.
+     Где есть clip, он лучше: hidden делает из элемента полноценный скроллер (и тянет
+     за собой overflow-y: auto со всеми его сюрпризами), а clip просто обрезает. */
+  overflow-x: hidden;
+  overflow-x: clip;
   /* Stops mobile Safari/Chrome from auto-boosting font sizes on text blocks it judges
      too small for the viewport — that inflation happens outside any CSS value we set,
      so it can silently break an em-based layout (like the hero title) on a real phone
@@ -135,7 +143,12 @@ body {
   color: var(--ink);
   font-family: 'Moula', 'Nunito', sans-serif;
   line-height: 0.9;
-  overflow-x: hidden;
+  /* Обрезка по горизонтали теперь на <html> (см. выше), а body обязан остаться
+     обычным блоком. Стоит дать ему собственный overflow — и он становится своим
+     скроллером: по вертикали у него auto, прокручивать нечего, а overscroll-behavior
+     не пускает прокрутку дальше к окну, и колесо мыши перестаёт листать страницу.
+     На этом уже обожглись в магазине, см. комментарий в shop.css. */
+  overflow-x: visible;
   overscroll-behavior-y: none;
   position: relative;
 }
@@ -452,8 +465,18 @@ a.logo-nav__item:hover {
    fraction of the title's, so every offset written in *their* em scales too.
    Absolutely positioned children sit outside flex layout, so they never widen the
    inner box or disturb the letters. */
+/* Теперь это ссылка и четыре кнопки (см. views/hero.html), поэтому здесь же
+   снимается всё, что браузер рисует у <button>: своя рамка, свой фон, свой шрифт и
+   свои поля. Без сброса пять слов превратились бы в пять серых прямоугольников
+   системным шрифтом. */
 .hero__label {
   position: absolute;
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font-family: 'Moula', 'Nunito', sans-serif;
   font-weight: 100;
   font-size: 0.15em;
@@ -465,7 +488,7 @@ a.logo-nav__item:hover {
      state. They sit entirely above or below .hero__title-inner's box (bottom:100% /
      top:100%), never over the letters or shapes, so taking pointer events back does
      not steal a single click from them. */
-  cursor: default;
+  cursor: pointer;
   transition: color 0.18s ease-out;
   user-select: none;
 }
@@ -796,11 +819,13 @@ html[lang="en"] .hero__mascot {
 }
 
 
+/* Начертание тяжелее, чем у соседнего текста (там Thin): красный по тёмному фону
+   тонкими штрихами почти не читался. */
 .about__resume {
   display: inline-block;
   margin-top: 0;
   font-family: 'Moula', 'Nunito', sans-serif;
-  font-weight: 100;
+  font-weight: 500;
   font-size: clamp(20px, 2.4vw, 28px);
   color: var(--red);
   text-decoration: underline;
@@ -2238,4 +2263,218 @@ html[lang="en"] .hero__mascot {
     justify-content: flex-start;
     padding-top: 14px;
   }
+}
+
+/* ---------- БОЛЬШАЯ КНОПКА В МАГАЗИН ---------- */
+/* Последнее, что видно на портфолио перед контактами. Без обводки: форму держит
+   полупрозрачная белая заливка со стеклом — тот же приём, что у «смотреть ещё»
+   (backdrop-filter размывает ровно площадь кнопки, и живой фон за ней уходит в
+   дымку). Размер шрифта тоже общий с «смотреть ещё». */
+.shop-cta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(calc(var(--container) / 2.25), 92%);
+  margin: clamp(70px, 10vw, 150px) auto 0;
+  padding: clamp(22px, 3vw, 40px) 24px;
+  border: 0;
+  color: #ffffff;
+  font-family: 'Moula', 'Nunito', sans-serif;
+  font-weight: 500;
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1;
+  text-align: center;
+}
+
+/* Сама плашка — отдельный слой под надписью, а не фон у ссылки. Так волна
+   (SVG-фильтр, см. initShopCtaWave в main.js) мнёт только стекло, а текст остаётся
+   ровным: искажать его вместе с плашкой — значит возить буквы туда-сюда, а Алеся
+   просила волну именно у кнопки. Вставляет этот слой скрипт: в разметке кнопка —
+   чистый текст, иначе словарь перевода пришлось бы хранить вместе с разметкой. */
+.shop-cta__plate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.10);
+  -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  backdrop-filter: blur(6px) saturate(1.3);
+  transition: background 0.3s ease;
+}
+
+.shop-cta:hover .shop-cta__plate {
+  background: rgba(255, 255, 255, 0.17);
+}
+
+/* Пока скрипт не отработал (или не отработает вовсе), кнопка не должна остаться
+   прозрачной: тот же фон, но на самой ссылке. Как только слой появился, это
+   правило перестаёт действовать. */
+.shop-cta:not(:has(.shop-cta__plate)) {
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.10);
+  -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  backdrop-filter: blur(6px) saturate(1.3);
+}
+
+/* ---------- ТЁМНЫЙ ФОН ПОРТФОЛИО ---------- */
+/* Включается классом theme-dark на <body> (index.html). Класс, а не правка в :root,
+   потому что style.css один на обе страницы, а магазин остаётся светлым.
+
+   Тёмная вся страница целиком, от шапки до подвала. Перекрашивается только то, что
+   лежит прямо на фоне: подписи вокруг hero, описание about, заголовки категорий,
+   ссылки подвала, кнопки. Фирменный синий не трогаем нигде. Модалка с разборами
+   намеренно остаётся светлой: это отдельный «лист» поверх страницы, и её тексты на
+   белом читаются как раньше.
+
+   Блок стоит последним в файле намеренно: у всех правил здесь селектор из двух
+   классов, он перебивает одноклассовые правила выше независимо от порядка, — но
+   держать тему в одном месте всё равно удобнее, чем разбрасывать по файлу. */
+body.theme-dark {
+  /* Фоновая картинка (светлый паттерн) снимается этим же правилом: шорткат
+     background сбрасывает и background-image. Рисунок на тёмном даёт WebGL-холст
+     ниже — тот же паттерн, только вывернутый. */
+  background: #000000;
+}
+
+/* Паттерн рисует WebGL-холст, перекрасить его из CSS нельзя — инвертируем и
+   приглушаем: светлые волны становятся тёмными, рисунок и реакция на курсор
+   сохраняются. */
+.theme-dark canvas.bgfx {
+  filter: invert(1) brightness(0.5);
+}
+
+.theme-dark .bg-glow {
+  filter: blur(10px) invert(1) brightness(0.45);
+}
+
+.theme-dark .hero__eyebrow,
+.theme-dark .hero__label,
+.theme-dark .about__role,
+.theme-dark .about__bio p,
+.theme-dark .portfolio__title,
+.theme-dark .footer__link {
+  color: #f1f1f4;
+}
+
+/* Имя «алеся мал» (синее) и «скачать резюме» (красное) остаются как в светлой
+   версии — они и так читаются. */
+
+.theme-dark .btn-hide {
+  color: #9a9aa6;
+}
+
+.theme-dark .btn-more {
+  color: #c9c9d2;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Светлая заливка из светлой версии на чёрном вспыхивала белым пятном. */
+.theme-dark .btn-more:hover {
+  color: #f1f1f4;
+  background: #2b2b35;
+}
+
+/* Линия под hero нарисована светло-серым по белому — на чёрном тот же цвет кричал
+   бы ярче самого заголовка. Берём ту же степень контраста, только наоборот: тёмно-
+   серый, чуть светлее фона, и заметно светлее, пока линию держат. */
+.theme-dark .hero__line-path {
+  stroke: #45454f;
+}
+
+.theme-dark .hero__line-path.is-pulled {
+  stroke: #6e6e7b;
+}
+
+/* Светлая подложка карточки просвечивала по закруглённым углам тонкой белой
+   каймой — на белой странице её не видно, на чёрной это читалось как обводка вокруг
+   каждой работы. Подложка нужна (пока грузится картинка, на её месте не дыра),
+   поэтому не убираем, а красим в фон страницы. Карточки со своим фоном —
+   исключения, их возвращаем следом. */
+.theme-dark .card {
+  background: #000000;
+}
+
+.theme-dark .card--gray { background: #8b8f99; }
+.theme-dark .card--dark { background: #10141c; }
+.theme-dark .card--placeholder { background: #14141a; }
+
+/* Плашка разделов под лого: чёрное стекло с тонкой белой рамкой. Светлое окошко на
+   чёрной странице било по глазам. */
+.theme-dark .logo-nav {
+  background: rgba(10, 10, 14, 0.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+.theme-dark .logo-nav__item {
+  color: #c9c9d2;
+}
+
+.theme-dark .logo-nav__item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.theme-dark .logo-nav__item.is-active,
+.theme-dark a.logo-nav__item:hover {
+  color: #ffffff;
+}
+
+/* Выбранный язык в светлой версии помечен светлой плашкой — на чёрном стекле она
+   светилась белым пятном. Здесь та же подсветка, но от белого остаётся только
+   намёк. */
+.theme-dark .logo-nav__lang-btn.is-current {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.theme-dark .logo-nav__lang-btn {
+  color: #c9c9d2;
+}
+
+.theme-dark .logo-nav__lang-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.theme-dark .logo-nav__divider {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Цвета соцсетей под курсором. Правила общие (.footer__link:hover) весят столько
+   же, сколько .theme-dark .footer__link, и проигрывают ему по порядку в файле —
+   поэтому их приходится повторить здесь. Синий взят светлее фирменного: #001FEA на
+   чёрном почти не виден. */
+.theme-dark .footer__link:hover {
+  color: #3f63ff;
+}
+
+.theme-dark .footer__link--instagram:hover {
+  color: #f3333e;
+}
+
+.theme-dark .footer__link--behance:hover {
+  color: #3f63ff;
+}
+
+/* Карточка «заказать анимацию» — единственная в сетке, у которой фон свой, а не
+   картинка работы. Белая плашка среди тёмных работ выбивалась бы из ряда. */
+.theme-dark .card--cta {
+  background: #14141a;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.theme-dark .card--cta:hover {
+  background: #1d1d26;
+}
+
+.theme-dark .card--cta .card__cta-text {
+  color: #f1f1f4;
+}
+
+/* Плашка разделов в шапке остаётся светлой (это всплывающее окошко, не фон), но
+   рамка вокруг лого на тёмном нужна другая. */
+.theme-dark .logo-nav__divider {
+  background: #eceef2;
 }

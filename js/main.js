@@ -147,6 +147,159 @@
   });
   dodgeRemeasureFns.push(initDodge(document.querySelector('.footer__logo')));
 
+  // ---------- Большая кнопка в магазин: волна по плашке ----------
+  /* Под курсором стеклянная плашка идёт волной слева направо — как лента на ветру.
+     Надпись при этом стоит ровно: волна живёт на отдельном слое под текстом.
+
+     Форму задаёт clip-path с посчитанным контуром, а НЕ фильтр. Первый подход был
+     как раз фильтром (feTurbulence + feDisplacementMap), и его пришлось выбросить:
+     фильтр пересчитывает пиксели уже размытого стекла по облаку шума, отчего края
+     получаются рваными, «ломаное стекло». Здесь ничего не пересэмплируется — просто
+     каждый кадр заново описывается силуэт, и стекло внутри остаётся идеально
+     чистым.
+
+     Контур — обычный скруглённый прямоугольник, разложенный на точки (стороны и
+     уголки), у каждой точки y сдвинут на A·sin(k·x − φ). Сдвиг одинаковый для
+     верхнего и нижнего края, поэтому толщина плашки не меняется: она не пульсирует,
+     а изгибается целиком. Фаза растёт каждый кадр, гребень уходит вправо — волна
+     бежит слева направо.
+
+     Пробовали пускать две встречных волны с боков к середине (y считался от
+     расстояния до ближайшего края): в месте встречи контур складывался уголком, и
+     это бросалось в глаза. Одна волна через всю кнопку — гладкая везде.
+
+     Чтобы гребню было куда подниматься, слой делается выше кнопки на ROOM пикселей
+     сверху и снизу (clip-path умеет только отрезать, нарисовать за пределами слоя
+     он не может). Контур при этом рисуется по внутреннему прямоугольнику, так что
+     видимая высота плашки остаётся прежней. Клип стоит всегда, даже в покое, —
+     иначе при наведении плашка прыгала бы в размере. */
+  (function initShopCtaWave() {
+    var cta = document.querySelector('.shop-cta');
+    if (!cta) return;
+
+    var plate = document.createElement('span');
+    plate.className = 'shop-cta__plate';
+    plate.setAttribute('aria-hidden', 'true');
+    cta.insertBefore(plate, cta.firstChild);
+
+    // Старый браузер без clip-path: path() — остаётся обычная стеклянная плашка.
+    if (!window.CSS || !CSS.supports || !CSS.supports('clip-path', 'path("M0,0 L1,1 Z")')) return;
+
+    var ROOM = 9;          // запас сверху и снизу под гребень волны, px
+    var AMP = 7;           // размах волны в каждую сторону, px
+    var WAVE_LEN = 230;    // длина волны вдоль кнопки, px
+    var SPEED = 130;       // с какой скоростью волна бежит вправо, px/сек
+    var RAMP_MS = 280;     // за сколько волна набирает силу и затихает
+    var EDGE_STEPS = 26;   // на сколько отрезков режем длинные стороны
+    var CORNER_STEPS = 5;  // и каждый уголок
+
+    var base = [];         // точки контура в покое
+    var box = { w: 0, h: 0 };
+
+    function radius() {
+      var r = parseFloat(getComputedStyle(cta).getPropertyValue('--radius-card'));
+      return isNaN(r) ? 20 : r;
+    }
+
+    /* Точки скруглённого прямоугольника по часовой стрелке, начиная с левого верха.
+       Уголки размечаются дугами по CORNER_STEPS точек: контур потом пишется одними
+       отрезками, и на дуге их должно быть достаточно, чтобы глаз не видел граней. */
+    function measure() {
+      var r = cta.getBoundingClientRect();
+      box.w = r.width;
+      box.h = r.height;
+      plate.style.top = -ROOM + 'px';
+      plate.style.bottom = -ROOM + 'px';
+
+      var w = box.w;
+      var top = ROOM;
+      var bottom = ROOM + box.h;
+      var rad = Math.min(radius(), box.h / 2, w / 2);
+      var i, a;
+
+      base = [];
+      for (i = 0; i <= EDGE_STEPS; i++) {
+        base.push({ x: rad + (w - 2 * rad) * i / EDGE_STEPS, y: top });
+      }
+      for (i = 1; i <= CORNER_STEPS; i++) {
+        a = -Math.PI / 2 + (Math.PI / 2) * i / CORNER_STEPS;
+        base.push({ x: w - rad + rad * Math.cos(a), y: top + rad + rad * Math.sin(a) });
+      }
+      for (i = 1; i <= CORNER_STEPS; i++) {
+        a = (Math.PI / 2) * i / CORNER_STEPS;
+        base.push({ x: w - rad + rad * Math.cos(a), y: bottom - rad + rad * Math.sin(a) });
+      }
+      for (i = 1; i <= EDGE_STEPS; i++) {
+        base.push({ x: w - rad - (w - 2 * rad) * i / EDGE_STEPS, y: bottom });
+      }
+      for (i = 1; i <= CORNER_STEPS; i++) {
+        a = Math.PI / 2 + (Math.PI / 2) * i / CORNER_STEPS;
+        base.push({ x: rad + rad * Math.cos(a), y: bottom - rad + rad * Math.sin(a) });
+      }
+      for (i = 1; i < CORNER_STEPS; i++) {
+        a = Math.PI + (Math.PI / 2) * i / CORNER_STEPS;
+        base.push({ x: rad + rad * Math.cos(a), y: top + rad + rad * Math.sin(a) });
+      }
+    }
+
+    function draw(amp, phase) {
+      var k = 2 * Math.PI / WAVE_LEN;
+      var path = '';
+      for (var i = 0; i < base.length; i++) {
+        var p = base[i];
+        var y = p.y + amp * Math.sin(p.x * k - phase);
+        path += (i ? 'L' : 'M') + p.x.toFixed(1) + ',' + y.toFixed(1);
+      }
+      plate.style.clipPath = 'path("' + path + 'Z")';
+    }
+
+    var level = 0;         // 0 — покой, 1 — полная волна
+    var want = 0;
+    var phase = 0;
+    var raf = null;
+    var last = 0;
+
+    function frame(now) {
+      var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+      last = now;
+
+      var step = (dt * 1000) / RAMP_MS;
+      if (level < want) level = Math.min(want, level + step);
+      else if (level > want) level = Math.max(want, level - step);
+
+      phase = (phase + 2 * Math.PI * SPEED * dt / WAVE_LEN) % (2 * Math.PI);
+      draw(AMP * level, phase);
+
+      if (level === 0 && want === 0) {
+        // Улеглась — рисуем ровный контур и останавливаем цикл.
+        draw(0, 0);
+        raf = null;
+        last = 0;
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+
+    function wake() {
+      if (raf === null) raf = requestAnimationFrame(frame);
+    }
+
+    measure();
+    draw(0, 0);
+
+    window.addEventListener('resize', function () {
+      measure();
+      if (raf === null) draw(0, 0);
+    });
+    // Шрифт приезжает асинхронно и меняет высоту кнопки — контур надо снять заново.
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { measure(); if (raf === null) draw(0, 0); });
+    }
+
+    cta.addEventListener('mouseenter', function () { want = 1; wake(); });
+    cta.addEventListener('mouseleave', function () { want = 0; wake(); });
+  })();
+
   function remeasureDodges() {
     dodgeRemeasureFns.forEach(function (fn) { if (fn) fn(); });
   }
@@ -263,6 +416,44 @@
       });
     });
   })();
+  // ---------- Подписи вокруг заголовка: навигация ----------
+  // Пять слов вокруг «ЗА ИСЬ» — это меню. «магазин» уходит на вторую страницу
+  // обычной ссылкой (без единой строчки здесь), «en/ru» переключает язык, а три
+  // нижних прокручивают к своему разделу. У двух из них ещё и data-hero-expand:
+  // раздел работ открыт наполовину (в сетке видно шесть работ на компьютере и две
+  // на телефоне), и человек, пришедший по слову «анимации», хочет увидеть все, а не
+  // нажимать потом «смотреть ещё».
+  (function initHeroLabels() {
+    var SCROLL_MS = 700;
+
+    document.querySelectorAll('[data-hero-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = document.querySelector(btn.getAttribute('data-hero-jump'));
+        if (!target) return;
+
+        // Раскрытие запускаем до прокрутки, но целиться оно не мешает: сетка растёт
+        // ВНИЗ от заголовка раздела, а именно к нему мы и едем — точка назначения не
+        // сдвигается. Кнопка «смотреть ещё» сама анимирует и сетку, и высоту фона.
+        if (btn.hasAttribute('data-hero-expand')) {
+          var moreBtn = target.querySelector('.btn-more');
+          if (moreBtn && !moreBtn.hidden) moreBtn.click();
+        }
+
+        scrollToOver(target, SCROLL_MS);
+      });
+    });
+
+    // Переключатель языка — тот же, что в шапке: выбор запоминается, страница
+    // перезагружается уже переведённой. Слово одно на оба языка («en/ru»), поэтому
+    // клик просто меняет язык на другой.
+    var langBtn = document.querySelector('[data-hero-lang]');
+    if (langBtn && window.I18N && I18N.set) {
+      langBtn.addEventListener('click', function () {
+        I18N.set(I18N.lang() === 'en' ? 'ru' : 'en');
+      });
+    }
+  })();
+
   // ---------- Hero divider: the line sticks to the cursor ----------
   // Ближайший к курсору кусок линии притягивается к нему и "прилипает", остальная
   // часть плавно сходит на нет — получается горб, вершина которого сидит ровно под
