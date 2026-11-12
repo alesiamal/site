@@ -131,7 +131,16 @@
   transition: border-radius 0.35s ease;
 }
 
-.shop-intro__photo:hover {
+/* :hover — только там, где есть курсор; на телефоне то же состояние даёт класс
+   is-touched (Pointer.touchHover, см. js/pointer.js): иначе на касании углы меняются
+   рывком, без перехода, и залипают до касания в другом месте. */
+@media (hover: hover) {
+  .shop-intro__photo:hover {
+    border-radius: 0;
+  }
+}
+
+.shop-intro__photo.is-touched {
   border-radius: 0;
 }
 
@@ -254,11 +263,23 @@
   transition: transform 0.45s ease;
 }
 
-.shop-frame:hover {
+@media (hover: hover) {
+  .shop-frame:hover {
+    border-radius: var(--radius-card);
+  }
+
+  .shop-frame:hover img {
+    transform: scale(1.06);
+  }
+}
+
+/* Палец на работе — те же скруглённые углы и тот же наезд, только по классу
+   (см. комментарий выше у .shop-intro__photo). */
+.shop-frame.is-touched {
   border-radius: var(--radius-card);
 }
 
-.shop-frame:hover img {
+.shop-frame.is-touched img {
   transform: scale(1.06);
 }
 
@@ -364,13 +385,18 @@
   transition: background-color 0.25s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Только там, где есть настоящий курсор. На телефоне :hover «залипает»: тапнул —
-   солнце посинело и таким осталось до следующего тапа по другому месту. Алеся это и
-   поймала. Убегание от пальца при этом работает как работало — оно на событиях. */
+/* Под курсором солнце синеет. На телефоне :hover не годится — залипает, — поэтому
+   там тот же цвет включает класс is-lit: тап зажигает, следующий тап гасит
+   (см. js/shop.js). Убегать от пальца солнце при этом больше не должно: Алеся
+   попросила на телефоне только цвет. */
 @media (hover: hover) {
   .shop__sun:hover {
     background-color: var(--blue);
   }
+}
+
+.shop__sun.is-lit {
+  background-color: var(--blue);
 }
 
 /* ---------- ТЕЛЕФОН ---------- */

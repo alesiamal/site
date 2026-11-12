@@ -147,165 +147,16 @@
   });
   dodgeRemeasureFns.push(initDodge(document.querySelector('.footer__logo')));
 
-  // ---------- Большая кнопка в магазин: волна по плашке ----------
-  /* Под курсором стеклянная плашка идёт волной слева направо — как лента на ветру.
-     Надпись при этом стоит ровно: волна живёт на отдельном слое под текстом.
-
-     Форму задаёт clip-path с посчитанным контуром, а НЕ фильтр. Первый подход был
-     как раз фильтром (feTurbulence + feDisplacementMap), и его пришлось выбросить:
-     фильтр пересчитывает пиксели уже размытого стекла по облаку шума, отчего края
-     получаются рваными, «ломаное стекло». Здесь ничего не пересэмплируется — просто
-     каждый кадр заново описывается силуэт, и стекло внутри остаётся идеально
-     чистым.
-
-     Контур — обычный скруглённый прямоугольник, разложенный на точки (стороны и
-     уголки), у каждой точки y сдвинут на A·sin(k·x − φ). Сдвиг одинаковый для
-     верхнего и нижнего края, поэтому толщина плашки не меняется: она не пульсирует,
-     а изгибается целиком. Фаза растёт каждый кадр, гребень уходит вправо — волна
-     бежит слева направо.
-
-     Пробовали пускать две встречных волны с боков к середине (y считался от
-     расстояния до ближайшего края): в месте встречи контур складывался уголком, и
-     это бросалось в глаза. Одна волна через всю кнопку — гладкая везде.
-
-     Чтобы гребню было куда подниматься, слой делается выше кнопки на ROOM пикселей
-     сверху и снизу (clip-path умеет только отрезать, нарисовать за пределами слоя
-     он не может). Контур при этом рисуется по внутреннему прямоугольнику, так что
-     видимая высота плашки остаётся прежней. Клип стоит всегда, даже в покое, —
-     иначе при наведении плашка прыгала бы в размере. */
-  (function initShopCtaWave() {
-    var cta = document.querySelector('.shop-cta');
-    if (!cta) return;
-
-    var plate = document.createElement('span');
-    plate.className = 'shop-cta__plate';
-    plate.setAttribute('aria-hidden', 'true');
-    cta.insertBefore(plate, cta.firstChild);
-
-    // Старый браузер без clip-path: path() — остаётся обычная стеклянная плашка.
-    if (!window.CSS || !CSS.supports || !CSS.supports('clip-path', 'path("M0,0 L1,1 Z")')) return;
-
-    var ROOM = 9;          // запас сверху и снизу под гребень волны, px
-    var AMP = 7;           // размах волны в каждую сторону, px
-    var WAVE_LEN = 230;    // длина волны вдоль кнопки, px
-    var SPEED = 130;       // с какой скоростью волна бежит вправо, px/сек
-    var RAMP_MS = 280;     // за сколько волна набирает силу и затихает
-    var EDGE_STEPS = 26;   // на сколько отрезков режем длинные стороны
-    var CORNER_STEPS = 5;  // и каждый уголок
-
-    var base = [];         // точки контура в покое
-    var box = { w: 0, h: 0 };
-
-    function radius() {
-      var r = parseFloat(getComputedStyle(cta).getPropertyValue('--radius-card'));
-      return isNaN(r) ? 20 : r;
-    }
-
-    /* Точки скруглённого прямоугольника по часовой стрелке, начиная с левого верха.
-       Уголки размечаются дугами по CORNER_STEPS точек: контур потом пишется одними
-       отрезками, и на дуге их должно быть достаточно, чтобы глаз не видел граней. */
-    function measure() {
-      var r = cta.getBoundingClientRect();
-      box.w = r.width;
-      box.h = r.height;
-      plate.style.top = -ROOM + 'px';
-      plate.style.bottom = -ROOM + 'px';
-
-      var w = box.w;
-      var top = ROOM;
-      var bottom = ROOM + box.h;
-      var rad = Math.min(radius(), box.h / 2, w / 2);
-      var i, a;
-
-      base = [];
-      for (i = 0; i <= EDGE_STEPS; i++) {
-        base.push({ x: rad + (w - 2 * rad) * i / EDGE_STEPS, y: top });
-      }
-      for (i = 1; i <= CORNER_STEPS; i++) {
-        a = -Math.PI / 2 + (Math.PI / 2) * i / CORNER_STEPS;
-        base.push({ x: w - rad + rad * Math.cos(a), y: top + rad + rad * Math.sin(a) });
-      }
-      for (i = 1; i <= CORNER_STEPS; i++) {
-        a = (Math.PI / 2) * i / CORNER_STEPS;
-        base.push({ x: w - rad + rad * Math.cos(a), y: bottom - rad + rad * Math.sin(a) });
-      }
-      for (i = 1; i <= EDGE_STEPS; i++) {
-        base.push({ x: w - rad - (w - 2 * rad) * i / EDGE_STEPS, y: bottom });
-      }
-      for (i = 1; i <= CORNER_STEPS; i++) {
-        a = Math.PI / 2 + (Math.PI / 2) * i / CORNER_STEPS;
-        base.push({ x: rad + rad * Math.cos(a), y: bottom - rad + rad * Math.sin(a) });
-      }
-      for (i = 1; i < CORNER_STEPS; i++) {
-        a = Math.PI + (Math.PI / 2) * i / CORNER_STEPS;
-        base.push({ x: rad + rad * Math.cos(a), y: top + rad + rad * Math.sin(a) });
-      }
-    }
-
-    function draw(amp, phase) {
-      var k = 2 * Math.PI / WAVE_LEN;
-      var path = '';
-      for (var i = 0; i < base.length; i++) {
-        var p = base[i];
-        var y = p.y + amp * Math.sin(p.x * k - phase);
-        path += (i ? 'L' : 'M') + p.x.toFixed(1) + ',' + y.toFixed(1);
-      }
-      plate.style.clipPath = 'path("' + path + 'Z")';
-    }
-
-    var level = 0;         // 0 — покой, 1 — полная волна
-    var want = 0;
-    var phase = 0;
-    var raf = null;
-    var last = 0;
-
-    function frame(now) {
-      var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
-      last = now;
-
-      var step = (dt * 1000) / RAMP_MS;
-      if (level < want) level = Math.min(want, level + step);
-      else if (level > want) level = Math.max(want, level - step);
-
-      phase = (phase + 2 * Math.PI * SPEED * dt / WAVE_LEN) % (2 * Math.PI);
-      draw(AMP * level, phase);
-
-      if (level === 0 && want === 0) {
-        // Улеглась — рисуем ровный контур и останавливаем цикл.
-        draw(0, 0);
-        raf = null;
-        last = 0;
-        return;
-      }
-      raf = requestAnimationFrame(frame);
-    }
-
-    function wake() {
-      if (raf === null) raf = requestAnimationFrame(frame);
-    }
-
-    measure();
-    draw(0, 0);
-
-    window.addEventListener('resize', function () {
-      measure();
-      if (raf === null) draw(0, 0);
-    });
-    // Шрифт приезжает асинхронно и меняет высоту кнопки — контур надо снять заново.
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { measure(); if (raf === null) draw(0, 0); });
-    }
-
-    cta.addEventListener('mouseenter', function () { want = 1; wake(); });
-    cta.addEventListener('mouseleave', function () { want = 0; wake(); });
-  })();
-
   function remeasureDodges() {
     dodgeRemeasureFns.forEach(function (fn) { if (fn) fn(); });
   }
 
   // Додж лого (две зоны) живёт в pointer.js — он нужен и магазину.
   Pointer.logoDodge();
+
+  // Палец на работе — то же состояние, что под курсором (углы и наезд картинки),
+  // но анимированно и без залипания; см. Pointer.touchHover.
+  Pointer.touchHover('.card');
 
   // ---------- Hero mascot: 6-position cycle ----------
   // Six fixed spots around "ЗАИСЬ" (see the matching comment in style.css for how
@@ -416,6 +267,140 @@
       });
     });
   })();
+  // ---------- Пятно света под курсором ----------
+  /* Вокруг курсора фон становится чуть светлее — мягкое пятно, которое ездит
+     следом. Весь вид задан в CSS (.cursor-glow), здесь только координаты центра.
+
+     Обновление через requestAnimationFrame: курсор присылает события чаще, чем
+     браузер рисует кадры. Палец работает так же — общий слой указателя отдаёт
+     касания теми же событиями и молчит, пока человек листает страницу. */
+  (function initCursorGlow() {
+    var glow = document.querySelector('.cursor-glow');
+    if (!glow) return;
+
+    var at = null;
+    var raf = null;
+
+    function apply() {
+      raf = null;
+      if (!at) return;
+      glow.style.setProperty('--glow-x', at.x.toFixed(0) + 'px');
+      glow.style.setProperty('--glow-y', at.y.toFixed(0) + 'px');
+      glow.style.opacity = '1';
+    }
+
+    onPointerMove(function (e) {
+      at = { x: e.clientX, y: e.clientY };
+      if (raf === null) raf = requestAnimationFrame(apply);
+    });
+
+    // Курсор ушёл со страницы (палец оторвали) — пятно гаснет, а не замирает.
+    onPointerEnd(function () {
+      at = null;
+      glow.style.opacity = '0';
+    });
+  })();
+
+  // ---------- Окно резкости на узоре ----------
+  /* Узор в hero размыт, но под курсором он наводится на фокус — круглым окошком,
+     которое ездит следом. Снизу лежит размытая картинка, сверху её резкая копия, и
+     у копии вырезано круглое окно маской (см. .hero__metal--sharp в style.css).
+     Здесь только подставляются координаты центра.
+
+     Координаты считаются от угла самой картинки: маска живёт в её системе
+     координат, а не в экранной. Обновление через requestAnimationFrame — курсор
+     присылает события чаще, чем браузер рисует кадры, и без этого маска
+     пересчитывалась бы по десять раз на кадр впустую.
+
+     Палец работает так же: общий слой указателя (js/pointer.js) отдаёт касания теми
+     же событиями и сам молчит, пока человек листает страницу. */
+  (function initMetalFocus() {
+    var sharp = document.querySelector('.hero__metal--sharp');
+    if (!sharp) return;
+
+    var MARGIN = 40;   // запас вокруг картинки, чтобы окошко не гасло у самого края
+    var at = null;
+    var raf = null;
+
+    function apply() {
+      raf = null;
+      if (!at) return;
+      var r = sharp.getBoundingClientRect();
+      if (!r.width) return;
+      var x = at.x - r.left;
+      var y = at.y - r.top;
+      sharp.style.setProperty('--focus-x', x.toFixed(0) + 'px');
+      sharp.style.setProperty('--focus-y', y.toFixed(0) + 'px');
+      var inside = x > -MARGIN && y > -MARGIN && x < r.width + MARGIN && y < r.height + MARGIN;
+      sharp.style.opacity = inside ? '1' : '0';
+    }
+
+    onPointerMove(function (e) {
+      at = { x: e.clientX, y: e.clientY };
+      if (raf === null) raf = requestAnimationFrame(apply);
+    });
+
+    // Указателя не стало — окно гаснет, иначе резкое пятно осталось бы висеть там,
+    // где курсор ушёл со страницы (а на телефоне — где оторвали палец).
+    onPointerEnd(function () {
+      at = null;
+      sharp.style.opacity = '0';
+    });
+  })();
+
+  // ---------- Размытый узор внутри букв ----------
+  /* Сквозь полупрозрачные буквы «ЗА ИСЬ» виден металлический узор — и это
+     ЧЁТКАЯ его копия, тогда как снаружи он размыт (см. filter у .hero__metal).
+     Получается наоборот, чем бывает у матового стекла: вокруг буквы узор в дымке,
+     а внутри — в фокусе, будто буква его проявляет.
+
+     Как это сделано: каждой букве подкладывается картинка узора и обрезается по
+     очертанию глифа (background-clip: text). Поверх неё ложится сама
+     краска буквы — белая, но не до конца непрозрачная, поэтому заливка просвечивает.
+     Переводить текст в кривые для этого не нужно: обрезка идёт по живому тексту,
+     он остаётся текстом (его видит перевод, его можно выделить).
+
+     Скрипт нужен ради одного — совместить копию с оригиналом. Узор нарисован по
+     центру всей надписи, а фон у каждой буквы отсчитывается от её собственного угла,
+     поэтому для каждой буквы считается свой сдвиг. Пересчёт на resize и после
+     загрузки шрифтов: от них зависит ширина букв. */
+  (function initLetterFill() {
+    var metal = document.querySelector('.hero__metal');
+    var inner = document.querySelector('.hero__title-inner');
+    if (!metal || !inner) return;
+
+    // Старый браузер без background-clip: text — буквы останутся просто белыми.
+    // Проверка обязательна: без обрезки картинка залила бы прямоугольник буквы.
+    var ok = window.CSS && CSS.supports &&
+      (CSS.supports('-webkit-background-clip', 'text') || CSS.supports('background-clip', 'text'));
+    if (!ok) return;
+
+    // Тот же файл, что и у самого узора: снаружи его размывает CSS-фильтр, а эта
+    // копия подкладывается под буквы как есть — отсюда и разница.
+    var SRC = 'url("assets/hero-metal.webp")';
+
+    function place() {
+      var m = metal.getBoundingClientRect();
+      if (!m.width) return;
+      Array.prototype.forEach.call(inner.querySelectorAll('.hero__letter'), function (el) {
+        var r = el.getBoundingClientRect();
+        el.style.backgroundImage = SRC;
+        el.style.backgroundSize = m.width.toFixed(1) + 'px ' + m.height.toFixed(1) + 'px';
+        el.style.backgroundPosition = (m.left - r.left).toFixed(1) + 'px ' +
+                                      (m.top - r.top).toFixed(1) + 'px';
+        el.style.webkitBackgroundClip = 'text';
+        el.style.backgroundClip = 'text';
+      });
+    }
+
+    // Картинка узора может ещё не доехать — её размеры нужны для расчёта.
+    if (metal.complete) place();
+    else metal.addEventListener('load', place);
+
+    window.addEventListener('resize', place);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+  })();
+
   // ---------- Подписи вокруг заголовка: навигация ----------
   // Пять слов вокруг «ЗА ИСЬ» — это меню. «магазин» уходит на вторую страницу
   // обычной ссылкой (без единой строчки здесь), «en/ru» переключает язык, а три

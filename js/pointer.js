@@ -249,5 +249,39 @@ window.Pointer = (function () {
     return measureRest;
   }
 
-  return { isGhostMouse: isGhostMouse, onMove: onMove, onEnd: onEnd, dodge: dodge, logoDodge: logoDodge };
+  /* Касание как ховер. На телефоне :hover ведёт себя скверно: во время прокрутки
+     браузер его откладывает, а в конце применяет разом, без перехода — карточка под
+     пальцем дёргается в конечное состояние рывком. Плюс залипает: убрал палец, а
+     ховер остался до следующего касания в другом месте.
+
+     Поэтому у элементов, которые отзываются на ховер формой (скругление карточек на
+     портфолио и в магазине), сам :hover оставлен только там, где есть курсор
+     (@media (hover: hover)), а на телефоне то же состояние вешается классом
+     is-touched: на touchstart поставили, на touchend сняли — и переход отыгрывает
+     как положено, в обе стороны.
+
+     Слушатели общие на весь документ: карточек на странице полсотни, и вешать на
+     каждую свою пару незачем. */
+  function touchHover(selector) {
+    var current = null;
+
+    function set(el) {
+      if (current === el) return;
+      if (current) current.classList.remove('is-touched');
+      current = el;
+      if (el) el.classList.add('is-touched');
+    }
+
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { set(null); return; }
+      var t = e.target;
+      set(t && t.closest ? t.closest(selector) : null);
+    }, { passive: true });
+
+    document.addEventListener('touchend', function () { set(null); });
+    document.addEventListener('touchcancel', function () { set(null); });
+  }
+
+  return { isGhostMouse: isGhostMouse, onMove: onMove, onEnd: onEnd, dodge: dodge,
+           logoDodge: logoDodge, touchHover: touchHover };
 })();

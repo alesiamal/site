@@ -278,6 +278,25 @@
     document.querySelectorAll('.shop-section__title').forEach(function (title) {
       Pointer.dodge(title, 50);
     });
-    Pointer.dodge(document.querySelector('.shop__sun'), 20);
+
+    // Палец на работе — те же скруглённые углы, что под курсором, но анимированно
+    // и без залипания (см. Pointer.touchHover).
+    Pointer.touchHover('.shop-frame, .shop-intro__photo');
+
+    /* Солнце в подвале. Под курсором оно убегает и синеет; на телефоне убегать не
+       должно — палец всё равно его догонит, а прыгающая картинка под пальцем
+       выглядит сломанной. Там вместо этого тап зажигает синий, следующий тап гасит.
+       Класс, а не :hover: ховер на телефоне залипает и снимается только касанием в
+       другом месте. */
+    var sun = document.querySelector('.shop__sun');
+    if (sun) {
+      if (window.matchMedia && matchMedia('(pointer: fine)').matches) {
+        Pointer.dodge(sun, 20);
+      } else {
+        sun.addEventListener('click', function () {
+          sun.classList.toggle('is-lit');
+        });
+      }
+    }
   }
 })();
