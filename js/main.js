@@ -267,6 +267,39 @@
       });
     });
   })();
+  // ---------- Наклон телефона двигает узоры ----------
+  /* На телефоне оба металлических узора — в заголовке и на кнопке в магазин —
+     слегка едут за наклоном. Сам наклон считает Pointer.tilt: он отдаёт две
+     величины от -1 до 1 и уже всё сгладил.
+
+     Узор заголовка живёт в двух картинках (размытая и резкая копия для окна
+     фокуса) — двигать надо обе, иначе окно резкости разъехалось бы с подложкой.
+     Кнопочный узор ходит меньше: он мельче, и тот же размах читался бы на нём как
+     тряска. */
+  (function initTilt() {
+    if (!window.Pointer || !Pointer.tilt) return;
+
+    var hero = document.querySelectorAll('.hero__metal');
+    var cta = document.querySelector('.shop-cta__metal');
+    if (!hero.length && !cta) return;
+
+    var HERO = 14;   // px в каждую сторону
+    var CTA = 9;
+
+    Pointer.tilt(function (x, y) {
+      var hx = (x * HERO).toFixed(1) + 'px';
+      var hy = (y * HERO).toFixed(1) + 'px';
+      Array.prototype.forEach.call(hero, function (el) {
+        el.style.setProperty('--tilt-x', hx);
+        el.style.setProperty('--tilt-y', hy);
+      });
+      if (cta) {
+        cta.style.setProperty('--tilt-x', (x * CTA).toFixed(1) + 'px');
+        cta.style.setProperty('--tilt-y', (y * CTA).toFixed(1) + 'px');
+      }
+    });
+  })();
+
   // ---------- Пятно света под курсором ----------
   /* Вокруг курсора фон становится чуть светлее — мягкое пятно, которое ездит
      следом. Весь вид задан в CSS (.cursor-glow), здесь только координаты центра.

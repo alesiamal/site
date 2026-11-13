@@ -170,6 +170,10 @@ a { color: inherit; text-decoration: none; }
   z-index: -1;
   display: block;
   pointer-events: none;
+  /* Увеличен на несколько процентов не для красоты: холст прибит к окну ровно по
+     его размеру, и стоит сдвинуть его от наклона телефона — по краю вылезла бы
+     пустая полоса. Запас прячет её при любом сдвиге. */
+  transform: scale(1.06) translate(var(--tilt-x, 0px), var(--tilt-y, 0px));
 }
 
 html.bgfx-on body {
@@ -533,7 +537,10 @@ a.logo-nav__item:hover {
   width: 5.1em;
   /* Глобальное img { max-width: 100% } иначе зажало бы узор шириной надписи. */
   max-width: none;
-  transform: translate(-50%, -50%);
+  /* --tilt-x/--tilt-y пишет гироскоп на телефоне (initTilt в main.js). Сдвиг
+     подмешан в общий transform, а не назначается отдельно: центровку
+     translate(-50%, -50%) терять нельзя. */
+  transform: translate(-50%, -50%) translate(var(--tilt-x, 0px), var(--tilt-y, 0px));
   /* Сквозь узор кликают по буквам и фигурам — он чистое украшение. */
   pointer-events: none;
   user-select: none;
@@ -2265,6 +2272,12 @@ html[lang="en"] .hero__mascot {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    /* Группа поднята на половину высоты металлического узора. Приём простой: группа
+       центрируется внутри этого бокса, значит поле снизу высотой H поднимает её
+       ровно на H/2. Поэтому здесь полная высота узора.
+       Откуда 52.6vw: ширина узора 5.1em от кегля заголовка (на телефоне 20vw), то
+       есть 102vw, а пропорции картинки 1400×723 — делим на 1.94. */
+    padding-bottom: 52.6vw;
   }
 
   .hero__eyebrow {
@@ -2509,7 +2522,7 @@ html[lang="en"] .hero__mascot {
   z-index: 1;
   width: 140%;
   max-width: none;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) translate(var(--tilt-x, 0px), var(--tilt-y, 0px));
   pointer-events: none;
   user-select: none;
   -webkit-filter: blur(clamp(3px, 0.5vw, 7px));

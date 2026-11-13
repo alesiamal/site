@@ -288,6 +288,30 @@
        выглядит сломанной. Там вместо этого тап зажигает синий, следующий тап гасит.
        Класс, а не :hover: ховер на телефоне залипает и снимается только касанием в
        другом месте. */
+    /* Наклон телефона: фон едет чуть-чуть, солнце заметнее — так между ними
+       появляется глубина. Холст фона для этого увеличен на несколько процентов
+       (см. .bgfx в style.css), иначе по краю вылезала бы пустая полоса. */
+    (function initTilt() {
+      if (!Pointer.tilt) return;
+      var sunEl = document.querySelector('.shop__sun');
+      var FON = 10;   // px в каждую сторону
+      var SUN = 22;
+
+      Pointer.tilt(function (x, y) {
+        var canvas = document.querySelector('canvas.bgfx');
+        if (canvas) {
+          canvas.style.setProperty('--tilt-x', (x * FON).toFixed(1) + 'px');
+          canvas.style.setProperty('--tilt-y', (y * FON).toFixed(1) + 'px');
+        }
+        if (sunEl) {
+          // Класс снимает собственный переход солнца: сглаживает уже цикл наклона.
+          sunEl.classList.add('is-tilting');
+          sunEl.style.setProperty('--tilt-x', (x * SUN).toFixed(1) + 'px');
+          sunEl.style.setProperty('--tilt-y', (y * SUN).toFixed(1) + 'px');
+        }
+      });
+    })();
+
     var sun = document.querySelector('.shop__sun');
     if (sun) {
       if (window.matchMedia && matchMedia('(pointer: fine)').matches) {

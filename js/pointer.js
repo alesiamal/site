@@ -282,6 +282,66 @@ window.Pointer = (function () {
     document.addEventListener('touchcancel', function () { set(null); });
   }
 
+  /* Наклон телефона. Зовущий получает две величины от -1 до 1: насколько телефон
+     наклонён вбок и вперёд-назад относительно того, как его держали в начале.
+
+     Точка отсчёта берётся с первого же события, а не из нуля: человек держит телефон
+     под своим углом, обычно градусов 30-40 от вертикали, и без этого эффект сразу
+     упирался бы в предел.
+
+     Движение сглаживается: показания гироскопа приходят рывками, и без догоняющего
+     цикла картинка дёргалась бы. Цикл сам засыпает, когда телефон успокоился.
+
+     Только для телефонов (pointer: coarse). На айфоне доступ к гироскопу спрашивают
+     отдельно и только в ответ на жест — поэтому разрешение запрашивается на первом
+     касании страницы. Откажут или устройства нет — просто ничего не произойдёт. */
+  function tilt(fn) {
+    if (!window.DeviceOrientationEvent) return;
+    if (!window.matchMedia || !matchMedia('(pointer: coarse)').matches) return;
+
+    var LIMIT = 24;     // градусов наклона до упора
+    var EASE = 0.12;    // какую долю пути картинка проходит за кадр
+
+    var base = null;
+    var want = { x: 0, y: 0 };
+    var now = { x: 0, y: 0 };
+    var raf = null;
+
+    function clamp(v) { return v < -1 ? -1 : (v > 1 ? 1 : v); }
+
+    function frame() {
+      now.x += (want.x - now.x) * EASE;
+      now.y += (want.y - now.y) * EASE;
+      fn(now.x, now.y);
+      if (Math.abs(want.x - now.x) > 0.002 || Math.abs(want.y - now.y) > 0.002) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        raf = null;
+      }
+    }
+
+    function onTilt(e) {
+      if (e.gamma === null || e.beta === null) return;
+      if (!base) base = { g: e.gamma, b: e.beta };
+      want.x = clamp((e.gamma - base.g) / LIMIT);
+      want.y = clamp((e.beta - base.b) / LIMIT);
+      if (raf === null) raf = requestAnimationFrame(frame);
+    }
+
+    function listen() { window.addEventListener('deviceorientation', onTilt); }
+
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      document.addEventListener('touchend', function once() {
+        document.removeEventListener('touchend', once);
+        DeviceOrientationEvent.requestPermission().then(function (state) {
+          if (state === 'granted') listen();
+        }).catch(function () {});
+      });
+    } else {
+      listen();
+    }
+  }
+
   return { isGhostMouse: isGhostMouse, onMove: onMove, onEnd: onEnd, dodge: dodge,
-           logoDodge: logoDodge, touchHover: touchHover };
+           logoDodge: logoDodge, touchHover: touchHover, tilt: tilt };
 })();
