@@ -1367,6 +1367,64 @@
   //
   // scrollRoot — что считать «окном»: у разбора это сама панель модалки (она и
   // прокручивается), у сетки работ — null, то есть окно браузера.
+  // Крутилка на месте медиа, пока файл не доехал (см. .is-media-loading в style.css).
+  // Класс вешается на сам <img>/<video> — это фон, он не трогает раскладку и не
+  // меняет рамку, которую меряют initSoundButtons и initBriefs.
+  function spinWhileLoading(el, events) {
+    el.classList.add('is-media-loading');
+    var offs = [];
+    function done() {
+      el.classList.remove('is-media-loading');
+      offs.forEach(function (off) { off(); });
+      offs = [];
+    }
+    events.forEach(function (name) {
+      el.addEventListener(name, done);
+      offs.push(function () { el.removeEventListener(name, done); });
+    });
+    return done;
+  }
+
+  // Картинки разбора. Две оговорки:
+  //   - у тех, что уже в кэше браузера, complete === true ещё до первого кадра —
+  //     им крутилка не нужна и мелькать не должна;
+  //   - картинки размечены loading="lazy", и браузер берётся за них по мере
+  //     приближения к видимой части. Вешать крутилку на все сразу нельзя: в разборе
+  //     их бывает сорок, и тридцать из них крутились бы, хотя никто их не грузит.
+  //     Поэтому тот же наблюдатель с тем же запасом, что у видео.
+  function initMediaSpinners(root, scrollRoot) {
+    var imgs = Array.prototype.filter.call(root.querySelectorAll('img'), function (img) {
+      return !(img.complete && img.naturalWidth);
+    });
+    if (!imgs.length) return null;
+
+    var dones = [];
+    function spin(img) {
+      dones.push(spinWhileLoading(img, ['load', 'error']));
+    }
+
+    if (!('IntersectionObserver' in window)) {
+      imgs.forEach(spin);
+      return function () { dones.forEach(function (done) { done(); }); };
+    }
+
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        if (entry.target.complete && entry.target.naturalWidth) return;
+        spin(entry.target);
+      });
+    }, { root: scrollRoot === undefined ? root : scrollRoot, rootMargin: '300px 0px' });
+
+    imgs.forEach(function (img) { observer.observe(img); });
+
+    return function () {
+      observer.disconnect();
+      dones.forEach(function (done) { done(); });
+    };
+  }
+
   function initLazyVideos(root, scrollRoot) {
     var videos = root.querySelectorAll('video[data-autoplay]');
     if (!videos.length) return null;
@@ -1385,7 +1443,13 @@
           // нужен явный load(). Без него видео в разборах на телефоне так и висели
           // пустыми. Вызываем только когда не загружено ничего (readyState 0), иначе
           // load() сбросил бы уже идущее воспроизведение.
-          if (v.readyState === 0) v.load();
+          if (v.readyState === 0) {
+            // Крутилку ставим ровно в тот момент, когда файл начал качаться, а не
+            // при сборке разбора: иначе она крутилась бы и на видео, до которых
+            // ещё не долистали и которые никто не грузит.
+            spinWhileLoading(v, ['loadeddata', 'error']);
+            v.load();
+          }
 
           var started = v.play();
           if (started && started.catch) {
@@ -1700,7 +1764,8 @@
     // Видео ищем в самой работе, а считаем видимыми — относительно окна разбора:
     // прокручивается именно оно. Передать сюда один node нельзя — наблюдатель мерил
     // бы видимость внутри самой работы, где видно всё и сразу.
-    [initLazyVideos(node, modalDetail), initSoundButtons(node), initBriefs(node), initZoom(node)]
+    [initLazyVideos(node, modalDetail), initSoundButtons(node), initBriefs(node),
+     initZoom(node), initMediaSpinners(node, modalDetail)]
       .forEach(function (t) { if (t) teardowns.push(t); });
 
     var entry = {
@@ -2034,9 +2099,9 @@
   // обрезается, а по высоте входит целиком. Вертикальную тянем вверх: лицо в
   // верхней трети, по центру обрезало бы его.
   var AUTHOR_PHOTOS = [
-    { src: 'assets/portrait.jpg', pos: '27% center', alt: 'Фото Алеси Мал' },
+    { src: 'assets/portrait.webp', pos: '27% center', alt: 'Фото Алеси Мал' },
     { src: 'assets/portrait-2.webp', pos: 'center center', alt: 'Алеся на фоне города' },
-    { src: 'assets/portrait-3.jpg', pos: 'center 18%', alt: 'Алеся в кафе' }
+    { src: 'assets/portrait-3.webp', pos: 'center 18%', alt: 'Алеся в кафе' }
   ];
   var authorIndex = 0;
 

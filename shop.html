@@ -6,7 +6,7 @@
 <title>магазин — алеся мал</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="assets/a.png">
 <!-- Те же три начертания первого экрана, что и на портфолио: шапка и заголовок
      «магазин» появляются сразу, без подмены шрифта. -->
 <link rel="preload" href="assets/fonts/Soledago.woff2" as="font" type="font/woff2" crossorigin>
@@ -20,6 +20,12 @@
 </head>
 <body class="page-shop">
 
+<!-- Крутилка на время загрузки: пока js/include.js не снял заслонку, человек видит
+     вращающуюся «а» вместо пустого экрана. Прописана прямо здесь, а не во вьюхе, —
+     вьюхи как раз и грузятся в этот момент. Стили — style.css, «КРУТИЛКА ЗАГРУЗКИ». -->
+<div class="page-loader" aria-hidden="true"></div>
+
+
 <div data-include="partials/header.html"></div>
 
 <main id="top">
@@ -27,7 +33,13 @@
        секции: он относится ко всей странице, а не к знакомству. -->
   <img class="shop-decor shop-decor--11" src="assets/shop/decor/decor-11.webp" alt="" aria-hidden="true">
 
-  <h1 class="shop__title">магазин</h1>
+  <!-- Первый экран магазина: металлический узор, а по центру него — заголовок.
+       Узор лежит ПЕРЕД заголовком в разметке, но ниже по слоям (z-index), поэтому
+       надпись читается поверх него. -->
+  <div class="shop-hero">
+    <img class="shop-hero__metal" src="assets/shop-hero-metal.webp" alt="" aria-hidden="true">
+    <h1 class="shop__title">магазин</h1>
+  </div>
 
   <div data-include="views/shop-intro.html"></div>
   <div data-include="views/shop-canvases.html"></div>

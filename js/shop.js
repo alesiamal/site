@@ -7,6 +7,28 @@
    каждую свой обработчик незачем; заодно новые картинки, добавленные в разметку
    потом, заработают сами. */
 (function () {
+  // Крутилка на месте товара, пока картинка качается (.is-media-loading в style.css).
+  // Картинки в магазине с loading="lazy": браузер берётся за них по мере прокрутки,
+  // и на телефоне ожидание хорошо заметно. Класс — на самой картинке, это фон: он
+  // не влияет ни на раскладку кладки, ни на замеры пропорций ниже в этом файле.
+  function spinUntilLoaded() {
+    document.querySelectorAll('.shop-card img, .shop-masonry img, .shop-intro__photo img')
+      .forEach(function (img) {
+        if (img.complete && img.naturalWidth) return;
+        img.classList.add('is-media-loading');
+        function done() {
+          img.classList.remove('is-media-loading');
+          img.removeEventListener('load', done);
+          img.removeEventListener('error', done);
+        }
+        img.addEventListener('load', done);
+        img.addEventListener('error', done);
+      });
+  }
+  spinUntilLoaded();
+})();
+
+(function () {
   var SELECTOR = '.shop-card img, .shop-masonry img';
   var SWIPE_MIN = 50;        // px, короче — случайное дёрганье пальцем
   var SWIPE_RATIO = 1.5;     // горизонталь должна быть настолько длиннее вертикали

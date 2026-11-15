@@ -15,23 +15,67 @@
   // Невидимый сайт хуже некрасивого.
   var REVEAL_TIMEOUT = 2500;
 
-  function loadIncludes() {
-    var nodes = Array.prototype.slice.call(document.querySelectorAll('[data-include]'));
-    var loads = nodes.map(function (node) {
-      var url = node.getAttribute('data-include');
-      return fetch(url)
-        .then(function (res) { return res.text(); })
+  // Второй предохранитель, главный. Он не про шрифты, а про саму сборку страницы:
+  // через столько миллисекунд после старта скрипта сайт запускается с тем, что
+  // успело доехать, даже если какой-то include ещё висит в воздухе.
+  //
+  // Зачем. Страница скрыта (html:not(.fonts-ready) body { visibility: hidden }), и
+  // снимал заслонку только успешный .then() на Promise.all всех fetch'ей. Промис,
+  // который не разрешается и не отклоняется, — обычное дело на плохом соединении:
+  // через VPN запрос нередко просто зависает, а не падает с ошибкой. Для человека
+  // это выглядело как «сайт не открывается»: белый экран навсегда, хотя шапка и
+  // первый экран, может, уже доехали. 15.11.2026 на это и пожаловались
+  // пользователи с включённым VPN.
+  var BOOT_TIMEOUT = 8000;
+
+  // Сколько ждём один include, прежде чем оборвать запрос и попробовать второй раз.
+  // Обрыв важнее повтора: пока висит первый запрос, браузер держит соединение и
+  // следующие файлы за ним в очереди.
+  var FETCH_TIMEOUT = 5000;
+
+  // fetch, который гарантированно завершается: по таймауту сам себя обрывает.
+  // AbortController есть во всех браузерах, где есть fetch, но проверяем — без него
+  // просто работаем как раньше, без обрыва.
+  function fetchWithTimeout(url, ms) {
+    if (typeof AbortController !== 'function') return fetch(url);
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, ms);
+    return fetch(url, { signal: ctrl.signal }).then(
+      function (res) { clearTimeout(timer); return res; },
+      function (err) { clearTimeout(timer); throw err; }
+    );
+  }
+
+  function loadOne(node) {
+    var url = node.getAttribute('data-include');
+    function attempt(tries) {
+      return fetchWithTimeout(url, FETCH_TIMEOUT)
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        })
         .then(function (html) {
           var tmp = document.createElement('div');
           tmp.innerHTML = html.trim();
           var content = tmp.firstElementChild;
-          if (content) node.replaceWith(content);
+          // Узел мог уже уехать из документа (страница запустилась по таймауту и
+          // кто-то успел его тронуть) — replaceWith на таком узле безвреден, но
+          // проверка дешевле исключения.
+          if (content && node.parentNode) node.replaceWith(content);
         })
         .catch(function (err) {
+          // Одна повторная попытка: обрыв по таймауту и единичный сбой соединения
+          // лечатся именно ей. Дальше не настаиваем — страница важнее блока.
+          if (tries > 0) return attempt(tries - 1);
           console.error('Failed to load include:', url, err);
         });
-    });
-    return Promise.all(loads);
+    }
+    return attempt(1);
+  }
+
+  function loadIncludes() {
+    var nodes = Array.prototype.slice.call(document.querySelectorAll('[data-include]'));
+    return Promise.all(nodes.map(loadOne));
   }
 
   // Пункт меню текущей страницы подсвечивается сам: раньше «is-active» был вписан
@@ -66,10 +110,35 @@
     }));
   }
 
-  loadIncludes().then(function () {
-    // Перевод — сразу после сборки включений и ДО того, как страница показана
-    // (заслонку снимает reveal ниже): на английской версии русский текст не должен
-    // мелькнуть даже на кадр. Если i18n.js не подключён, всё работает как раньше.
+  function loadPageScripts() {
+    // Какой скрипт страницы подключать — написано на самом теге include.js
+    // (data-main). У портфолио это js/main.js, у магазина — свой набор.
+    var self = document.querySelector('script[src$="include.js"]');
+    var main = self && self.hasAttribute('data-main') ? self.getAttribute('data-main') : 'js/main.js';
+    // Можно перечислить несколько файлов через запятую — у магазина их два.
+    main.split(',').forEach(function (src) {
+      src = src.trim();
+      if (!src) return;
+      var script = document.createElement('script');
+      // Обязательно: у скрипта, добавленного через JS, async по умолчанию true, и
+      // файлы выполнились бы в случайном порядке. А pointer.js должен отработать
+      // раньше страничного скрипта — тот сразу зовёт Pointer.
+      script.async = false;
+      script.src = src;
+      document.body.appendChild(script);
+    });
+  }
+
+  // Запуск страницы. Идемпотентен: зовёт его и ветка «include'ы собраны», и
+  // предохранитель по BOOT_TIMEOUT — кто первый.
+  var booted = false;
+  function boot() {
+    if (booted) return;
+    booted = true;
+
+    // Перевод — до того, как страница показана (заслонку снимает reveal ниже): на
+    // английской версии русский текст не должен мелькнуть даже на кадр. Если
+    // i18n.js не подключён, всё работает как раньше.
     if (window.I18N) window.I18N.apply();
 
     // Порядок важен: сначала include'ы в DOM, потом ожидание шрифтов, и только потом
@@ -79,26 +148,16 @@
     // document.fonts.ready остаётся как подстраховка, но теперь почти не нужен).
     setTimeout(reveal, REVEAL_TIMEOUT);
 
-    return waitForFonts().then(function () {
+    waitForFonts().then(function () {
       reveal();
       markActiveNav();
-      // Какой скрипт страницы подключать — написано на самом теге include.js
-      // (data-main). У портфолио это js/main.js, у магазина пока ничего: вся логика
-      // main.js — про hero и модалки портфолио, на другой странице она не нужна.
-      var self = document.querySelector('script[src$="include.js"]');
-      var main = self && self.hasAttribute('data-main') ? self.getAttribute('data-main') : 'js/main.js';
-      // Можно перечислить несколько файлов через запятую — у магазина их два.
-      main.split(',').forEach(function (src) {
-        src = src.trim();
-        if (!src) return;
-        var script = document.createElement('script');
-        // Обязательно: у скрипта, добавленного через JS, async по умолчанию true, и
-        // файлы выполнились бы в случайном порядке. А pointer.js должен отработать
-        // раньше страничного скрипта — тот сразу зовёт Pointer.
-        script.async = false;
-        script.src = src;
-        document.body.appendChild(script);
-      });
+      loadPageScripts();
     });
-  });
+  }
+
+  // Предохранитель вешаем СРАЗУ, а не внутри .then() сборки: смысл его как раз в
+  // том, чтобы сработать, когда сборка не завершилась ни успехом, ни ошибкой.
+  setTimeout(boot, BOOT_TIMEOUT);
+
+  loadIncludes().then(boot);
 })();
