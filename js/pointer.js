@@ -345,3 +345,17 @@ window.Pointer = (function () {
   return { isGhostMouse: isGhostMouse, onMove: onMove, onEnd: onEnd, dodge: dodge,
            logoDodge: logoDodge, touchHover: touchHover, tilt: tilt };
 })();
+
+// Пока фон кнопки меняет прозрачность, держим пульсацию на одном кадре.
+// При быстром развороте перехода браузер отменяет предыдущий transition.
+(function () {
+  var button = document.querySelector('.shop-cta');
+  if (!button) return;
+  function syncPulse(event) {
+    if (event.target !== button || event.propertyName !== 'background-color') return;
+    button.classList.toggle('is-fading', event.type === 'transitionrun');
+  }
+  button.addEventListener('transitionrun', syncPulse);
+  button.addEventListener('transitionend', syncPulse);
+  button.addEventListener('transitioncancel', syncPulse);
+})();

@@ -37,6 +37,7 @@ window.I18N_EN = {
   'принт': 'print',
   // Большая кнопка в магазин в конце портфолио.
   'мои рисунки': 'my drawings',
+  'дизайн-портфолио': 'design portfolio',
 
   /* ---------- Знакомство ---------- */
   'графический дизайнер': 'graphic designer',
@@ -396,8 +397,8 @@ window.I18N_EN = {
   /* ---------- Магазин: знакомство ---------- */
   'Алеся на фоне стены со своими рисунками': 'Alesia in front of a wall of her drawings',
   'Привет': 'Hi',
-  'я алеся, продаю всякое нарисованное или напечатанное в Минске/ доставкой по Беларуси.':
-    'i’m alesia, i sell all sorts of drawn and printed things in Minsk / with delivery across Belarus.',
+  'я алеся, рисую всякое и печатаю рисунки на холстах и постерах. Минск.':
+    'i’m alesia, i draw all sorts of things and print my drawings on canvas and posters. Minsk.',
   'по заказам пишите в <a href="https://t.me/alesiamal" target="_blank" rel="noopener">тг</a>)':
     'for orders write me on <a href="https://t.me/alesiamal" target="_blank" rel="noopener">telegram</a>)',
 
