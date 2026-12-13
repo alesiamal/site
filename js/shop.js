@@ -1,3 +1,43 @@
+// Металлический узор шире основного блока, поэтому проверяем границы самой картинки.
+(function initMetalBlur() {
+  var metal = document.querySelector('.shop-hero__metal');
+  if (!metal || !window.CSS || !(CSS.supports('mask-image', 'radial-gradient(black, transparent)') ||
+      CSS.supports('-webkit-mask-image', 'radial-gradient(black, transparent)'))) return;
+
+  var hero = metal.parentElement;
+  var x, y, frame;
+  function clear() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    hero.classList.remove('is-blurring');
+  }
+  function draw() {
+    frame = 0;
+    var rect = metal.getBoundingClientRect();
+    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+      clear();
+      return;
+    }
+    hero.style.setProperty('--spot-x', (x - rect.left) + 'px');
+    hero.style.setProperty('--spot-y', (y - rect.top) + 'px');
+    hero.classList.add('is-blurring');
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return clear();
+    x = e.clientX;
+    y = e.clientY;
+    schedule();
+  });
+  document.addEventListener('pointerleave', clear);
+  window.addEventListener('blur', clear);
+  window.addEventListener('scroll', function () {
+    if (hero.classList.contains('is-blurring')) schedule();
+  }, { passive: true });
+})();
+
 /* Магазин: картинка товара открывается во весь экран по клику.
    Механика та же, что у разборов работ на портфолио (initZoom в main.js) и тот же
    слой .zoom из style.css — но main.js сюда тянуть нечего, он весь про hero и модалки
@@ -12,7 +52,7 @@
   // и на телефоне ожидание хорошо заметно. Класс — на самой картинке, это фон: он
   // не влияет ни на раскладку кладки, ни на замеры пропорций ниже в этом файле.
   function spinUntilLoaded() {
-    document.querySelectorAll('.shop-card img, .shop-masonry img, .shop-intro__photo img')
+    document.querySelectorAll('.shop-card img, .shop-masonry img, .shop-intro__photo')
       .forEach(function (img) {
         if (img.complete && img.naturalWidth) return;
         img.classList.add('is-media-loading');
@@ -101,7 +141,7 @@
 
   function show() {
     var img = gallery[index];
-    big.src = img.currentSrc || img.src;
+    big.src = img.dataset.full || img.currentSrc || img.src;
     big.alt = img.alt || '';
   }
 

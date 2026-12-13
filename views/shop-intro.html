@@ -3,10 +3,10 @@
        корневой элемент, всё, что рядом с секцией, потерялось бы. Они декоративные —
        кликам не мешают и лежат под контентом (см. .shop-decor в shop.css). -->
   <section class="shop-intro">
-    <img class="shop-decor shop-decor--1" src="assets/shop/decor/decor-1.webp" alt="" aria-hidden="true">
-    <img class="shop-decor shop-decor--2" src="assets/shop/decor/decor-2.webp" alt="" aria-hidden="true">
+    <picture><source media="(max-width: 640px)" srcset="assets/previews/decor-1.webp"><img loading="lazy" fetchpriority="low" class="shop-decor shop-decor--1" src="assets/shop/decor/decor-1.webp" alt="" aria-hidden="true"></picture>
+    <picture><source media="(max-width: 640px)" srcset="assets/previews/decor-2.webp"><img loading="lazy" fetchpriority="low" class="shop-decor shop-decor--2" src="assets/shop/decor/decor-2.webp" alt="" aria-hidden="true"></picture>
 
-    <img class="shop-intro__photo" src="assets/shop/intro.jpg" width="1200" height="1472" alt="Алеся на фоне стены со своими рисунками">
+    <picture><source media="(max-width: 640px)" srcset="assets/previews/intro.webp"><img class="shop-intro__photo" fetchpriority="high" src="assets/shop/intro.jpg" width="1200" height="1472" alt="Алеся на фоне стены со своими рисунками"></picture>
     <div class="shop-intro__text">
       <p>Привет</p>
       <p>я алеся, продаю всякое нарисованное или напечатанное в Минске/ доставкой по Беларуси.</p>

@@ -1881,7 +1881,7 @@
     }
 
     if (media.tagName === 'VIDEO') {
-      modalVideo.src = media.currentSrc || media.src;
+      modalVideo.src = media.dataset.full || media.currentSrc || media.src;
       modalVideo.hidden = false;
       modalImg.hidden = true;
       modalVideo.currentTime = 0;
@@ -1889,7 +1889,7 @@
       // again before it resolves — expected on a quick open/close, not a real error.
       modalVideo.play().catch(function () {});
     } else {
-      modalImg.src = media.src;
+      modalImg.src = media.dataset.full || media.src;
       modalImg.alt = media.alt;
       modalImg.hidden = false;
       modalVideo.hidden = true;

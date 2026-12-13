@@ -28,7 +28,7 @@
 <!-- Металлический узор — часть первого экрана, и грузить его надо так же рано, как
      шрифты. Без preload браузер узнаёт о нём только когда доедет вьюха hero.html
      (её подставляет include.js), то есть на два круга позже. -->
-<link rel="preload" href="assets/hero-metal.webp" as="image" type="image/webp">
+<link rel="preload" fetchpriority="high" href="assets/hero-metal.webp" as="image" type="image/webp">
 <link rel="preload" href="assets/fonts/Soledago.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Moula-Medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Moula-Thin.woff2" as="font" type="font/woff2" crossorigin>
@@ -70,10 +70,10 @@
        живого фона. Под курсором плашка идёт волной, см. initShopCtaWave в
        js/main.js. -->
   <div class="shop-cta-wrap">
-    <a class="shop-cta" href="shop.html">магазин с моими артами</a>
+    <a class="shop-cta" href="shop.html">мои рисунки</a>
     <!-- Узор лежит ПОСЛЕ ссылки: так он рисуется поверх неё и так работает правило
          `.shop-cta:hover ~ .shop-cta__metal`, которое наводит его на резкость. -->
-    <img class="shop-cta__metal" src="assets/shop-cta-metal.webp" alt="" aria-hidden="true">
+    <img class="shop-cta__metal" loading="lazy" fetchpriority="low" src="assets/shop-cta-metal.webp" alt="" aria-hidden="true">
   </div>
 </main>
 

@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preload" as="image" fetchpriority="high" href="assets/shop-hero-metal.webp">
+<link rel="preload" as="image" fetchpriority="high" media="(max-width: 640px)" href="assets/previews/intro.webp">
+<link rel="preload" as="image" fetchpriority="high" media="(min-width: 641px)" href="assets/shop/intro.jpg">
 <title>магазин — алеся мал</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
@@ -31,13 +34,13 @@
 <main id="top">
   <!-- Рисунок в левом верхнем углу, выше заголовка. Лежит прямо в <main>, а не в
        секции: он относится ко всей странице, а не к знакомству. -->
-  <img class="shop-decor shop-decor--11" src="assets/shop/decor/decor-11.webp" alt="" aria-hidden="true">
+  <picture><source media="(max-width: 640px)" srcset="assets/previews/decor-11.webp"><img loading="lazy" fetchpriority="low" class="shop-decor shop-decor--11" src="assets/shop/decor/decor-11.webp" alt="" aria-hidden="true"></picture>
 
   <!-- Первый экран магазина: металлический узор, а по центру него — заголовок.
        Узор лежит ПЕРЕД заголовком в разметке, но ниже по слоям (z-index), поэтому
        надпись читается поверх него. -->
   <div class="shop-hero">
-    <img class="shop-hero__metal" src="assets/shop-hero-metal.webp" alt="" aria-hidden="true">
+    <img class="shop-hero__metal" fetchpriority="high" src="assets/shop-hero-metal.webp" alt="" aria-hidden="true">
     <h1 class="shop__title">магазин</h1>
   </div>
 
@@ -52,7 +55,7 @@
      ближе, чем к футболкам, но частью <footer> не является — подвал общий с
      портфолио, и дублировать его ради картинки не нужно. -->
 <div class="shop-outro">
-  <img class="shop-decor shop-decor--10" src="assets/shop/decor/decor-10.webp" alt="" aria-hidden="true">
+  <picture><source media="(max-width: 640px)" srcset="assets/previews/decor-10.webp"><img loading="lazy" fetchpriority="low" class="shop-decor shop-decor--10" src="assets/shop/decor/decor-10.webp" alt="" aria-hidden="true"></picture>
   <!-- Солнце — не <img>, а блок с маской по этому же файлу: цвет рисунка задаётся
        из CSS (на ховере синеет), а у картинки цвет перекрасить нечем. Файл чисто
        декоративный, поэтому потери alt здесь нет. -->

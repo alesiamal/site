@@ -8,8 +8,8 @@
 
 /* Фон у магазина тот же, что был у светлого портфолио: бесшовный паттерн из
    style.css плюс живой холст (js/bgfx.js подключён в shop.html) — рядом с курсором
-   рисунок искажается и расходятся волны. Своего фона здесь поэтому нет: правило
-   у body в style.css делает всё само. Раньше тут лежала ровная заливка #f1f1f4.
+   рисунок искажается и расходятся волны. И холст, и статический вариант без WebGL
+   ослабляем наполовину на белой подложке.
 
    Волны на бледных скетчах (js/shop-ripple.js) никуда не делись и холсту не мешают:
    скетчи лежат внутри main, а он со своим z-index выше холста, прибитого к окну.
@@ -19,6 +19,12 @@
    правило html:has(.page-shop); оно же научило нас не вешать overflow на body: тот
    сразу становится собственным скроллером, и колесо мыши перестаёт листать
    страницу. */
+
+.page-shop .bgfx { opacity: 0.5; }
+
+html:not(.bgfx-on) .page-shop {
+  background-image: linear-gradient(#ffffff80, #ffffff80), url('assets/pattern.svg');
+}
 
 /* Колонка контента — та же ширина, что у портфолио (--container), и те же поля. */
 .page-shop main {
@@ -34,6 +40,10 @@
    Размеры и позиции — в процентах от секции: так же, как в макете, но без привязки
    к его фиксированной ширине 1920. Часть рисунков намеренно вылезает за края —
    у body стоит overflow-x: hidden, горизонтальной прокрутки от них не появится. */
+/* Обёртки адаптивных картинок не занимают место в сетке и flex-блоках. */
+.page-shop picture { display: contents; }
+.page-shop picture > source { display: none; }
+
 .shop-decor {
   position: absolute;
   z-index: -1;
@@ -89,6 +99,7 @@
    Узор шире колонки (93% окна против 1180px у main) — он должен уходить в поля, как
    в макете. Обрезка по краям окна лежит на body (см. style.css). */
 .shop-hero {
+  --metal-width: min(93vw, 1173px);
   position: relative;
   display: flex;
   justify-content: center;
@@ -96,13 +107,38 @@
 
 .shop-hero__metal {
   display: block;
-  width: min(93vw, 1173px);
+  width: var(--metal-width);
   max-width: none;
   height: auto;
   pointer-events: none;
   user-select: none;
   /* --tilt-x/--tilt-y пишет гироскоп на телефоне (initTilt в js/shop.js). */
   transform: translate(var(--tilt-x, 0px), var(--tilt-y, 0px));
+}
+
+/* Две дополняющие маски оставляют текст и фон резкими. */
+.shop-hero.is-blurring {
+  --spot: circle clamp(80px, 11vw, 155px) at var(--spot-x) var(--spot-y);
+}
+
+.shop-hero.is-blurring .shop-hero__metal {
+  -webkit-mask-image: radial-gradient(var(--spot), transparent 28%, black 100%);
+  mask-image: radial-gradient(var(--spot), transparent 28%, black 100%);
+}
+
+.shop-hero.is-blurring::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--metal-width);
+  height: 100%;
+  background: url('assets/shop-hero-metal.webp') center / 100% 100% no-repeat;
+  filter: blur(9px);
+  -webkit-mask-image: radial-gradient(var(--spot), black 28%, transparent 100%);
+  mask-image: radial-gradient(var(--spot), black 28%, transparent 100%);
 }
 
 .shop-hero .shop__title {

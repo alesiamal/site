@@ -132,7 +132,9 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    img.replaceWith(canvas);
+    // Если вынуть img из picture, браузер скачает ещё и десктопный src.
+    var target = img.parentElement.tagName === 'PICTURE' ? img.parentElement : img;
+    target.replaceWith(canvas);
 
     var sk = {
       canvas: canvas, gl: gl, prog: prog, u: u, tex: tex,
