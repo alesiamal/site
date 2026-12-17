@@ -46,6 +46,43 @@
     );
   }
 
+  // Таймер карусели не должен показывать пустой кадр при сбое сети.
+  function prepareShapes(deco) {
+    var shapes = Array.from(deco.querySelectorAll('img.shape'));
+    if (!shapes.length) return;
+    var ready = [];
+    deco.classList.add('is-empty');
+
+    function watch(img) {
+      var retried = false;
+      img.classList.add('is-pending');
+      function loaded() {
+        img.classList.remove('is-pending');
+        deco.classList.remove('is-empty');
+        ready.push(img);
+        // Одна готовая фигура видна постоянно, две чередуются до загрузки третьей.
+        ready.forEach(function (item, index) {
+          item.classList.toggle('is-only', ready.length === 1);
+          item.classList.toggle('is-pair', ready.length === 2);
+          item.classList.toggle('is-second', ready.length === 2 && index === 1);
+        });
+      }
+      function failed() {
+        if (retried) return;
+        retried = true;
+        setTimeout(function () { img.src += '?retry=1'; }, 400);
+      }
+      if (img.complete && img.naturalWidth) {
+        loaded();
+        return;
+      }
+      img.addEventListener('load', loaded, { once: true });
+      img.addEventListener('error', failed, { once: true });
+      if (img.complete) failed();
+    }
+    shapes.forEach(watch);
+  }
+
   function loadOne(node) {
     var url = node.getAttribute('data-include');
     function attempt(tries) {
@@ -61,7 +98,10 @@
           // Узел мог уже уехать из документа (страница запустилась по таймауту и
           // кто-то успел его тронуть) — replaceWith на таком узле безвреден, но
           // проверка дешевле исключения.
-          if (content && node.parentNode) node.replaceWith(content);
+          if (content && node.parentNode) {
+            content.querySelectorAll('.deco').forEach(prepareShapes);
+            node.replaceWith(content);
+          }
         })
         .catch(function (err) {
           // Одна повторная попытка: обрыв по таймауту и единичный сбой соединения

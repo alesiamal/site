@@ -860,6 +860,24 @@ html[lang="en"] .hero__mascot {
   animation: shapeCycle 1.5s linear infinite;
 }
 
+/* Не показываем значок ошибки и не оставляем пустого кадра при сбое сети. */
+.shape.is-pending { visibility: hidden; animation: none; }
+.shape.is-only { animation: none; opacity: 1; }
+.shape.is-pair { animation: shapePair 1s steps(1) infinite; }
+.shape.is-pair.is-second { animation-delay: -0.5s; }
+@keyframes shapePair {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.deco.is-empty::before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  background: currentColor;
+  border-radius: 50%;
+}
+.deco--diamond.is-empty::before { border-radius: 12%; transform: rotate(45deg); }
+
 /* Задержки задают карусель: в каждой .deco три фигуры сменяют друг друга. */
 
 /* «Загорание» на пике тряски (класс вешает initShapeShake в main.js): вокруг фигуры
@@ -886,7 +904,7 @@ html[lang="en"] .hero__mascot {
 
 .shape--ring { animation-delay: 0.25s; z-index: 2; }
 .shape--square { animation-delay: 0.75s; }
-.shape--cross { animation-delay: 1.25s; }
+.shape--cross { animation-delay: -0.25s; }
 
 @keyframes shapeCycle {
   0% { opacity: 1; }
@@ -2608,8 +2626,28 @@ html[lang="en"] .hero__mascot {
    у правил одинаковый вес, и побеждает то, что ниже по файлу. Из общего раздела это
    правило просто не срабатывало. */
 @media (max-width: 640px) {
+  .shop-cta-wrap {
+    width: 46%;
+    --cta-font: clamp(13px, 4vw, 20px);
+    --cta-padding: 0px;
+  }
+
   .shop-cta {
+    padding-inline: 3px;
+    aspect-ratio: 4.85;
+    min-height: 32px;
     border-radius: calc(var(--radius-card) / 3);
+  }
+
+  .page-shop .shop-cta-wrap {
+    margin-top: calc(var(--cta-gap) + max(32px, 9.485%));
+  }
+
+  /* Keep the tap target at least 44px tall. */
+  .shop-cta::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
   }
 }
 
